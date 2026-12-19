@@ -1,0 +1,23 @@
+name: info_ombak_surfing
+description: Aplikasi mobile Flutter "Info Ombak untuk Surfing" untuk prakiraan ombak, angin, dan penilaian kondisi surfing.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_map: ^7.0.2
+  http: ^1.2.2
+  latlong2: ^0.9.1
+  shared_preferences: ^2.3.2
+
+dev_dependencies:
+  flutter_lints: ^5.0.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
