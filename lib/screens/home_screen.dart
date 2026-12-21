@@ -10,6 +10,8 @@ import '../providers/beach_provider.dart';
 import '../services/surf_repository.dart';
 import '../widgets/condition_badge.dart';
 import 'beach_detail_screen.dart';
+import 'beach_form_screen.dart';
+import 'surf_guide_screen.dart';
 
 /// Halaman utama yang menampilkan daftar pantai favorit dari [BeachProvider]
 /// beserta penilaian kondisi surfing pada jam yang sedang berlangsung.
@@ -119,6 +121,30 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Info Ombak untuk Surfing'),
+        actions: [
+          IconButton(
+            tooltip: 'Panduan Kondisi',
+            icon: const Icon(Icons.info_outline),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const SurfGuideScreen(),
+                ),
+              );
+            },
+          ),
+          IconButton(
+            tooltip: 'Tambah Pantai',
+            icon: const Icon(Icons.add),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const BeachFormScreen(),
+                ),
+              );
+            },
+          ),
+        ],
       ),
       body: _buildBody(theme, beachProvider),
     );

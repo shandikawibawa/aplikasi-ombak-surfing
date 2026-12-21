@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../logic/date_formatter.dart';
 import '../logic/surf_evaluator.dart';
 import '../models/beach.dart';
 import '../models/hourly_forecast.dart';
+import '../providers/beach_provider.dart';
 import '../services/surf_api_service.dart';
 import '../services/surf_repository.dart';
 import '../widgets/beach_map_widget.dart';
 import '../widgets/best_hour_card.dart';
 import '../widgets/hourly_forecast_tile.dart';
+import 'beach_form_screen.dart';
 
 /// Halaman detail pantai berisi peta lokasi, jam terbaik hari ini,
 /// waktu pembaruan terakhir, dan prakiraan per jam untuk hari ini serta besok.
@@ -27,6 +30,7 @@ class BeachDetailScreen extends StatefulWidget {
 }
 
 class _BeachDetailScreenState extends State<BeachDetailScreen> {
+  late Beach _currentBeach;
   BeachForecastResult? _result;
   String? _errorMessage;
   bool _isLoading = true;
@@ -34,6 +38,7 @@ class _BeachDetailScreenState extends State<BeachDetailScreen> {
   @override
   void initState() {
     super.initState();
+    _currentBeach = widget.beach;
     _loadForecast();
   }
 
@@ -45,7 +50,7 @@ class _BeachDetailScreenState extends State<BeachDetailScreen> {
 
     try {
       final BeachForecastResult result =
-          await widget.repository.getForecast(widget.beach);
+          await widget.repository.getForecast(_currentBeach);
       if (!mounted) return;
       setState(() {
         _result = result;
@@ -66,12 +71,80 @@ class _BeachDetailScreenState extends State<BeachDetailScreen> {
     }
   }
 
+  Future<void> _editBeach() async {
+    final Beach? updated = await Navigator.of(context).push<Beach>(
+      MaterialPageRoute<Beach>(
+        builder: (_) => BeachFormScreen(beach: _currentBeach),
+      ),
+    );
+    if (updated == null || !mounted) {
+      return;
+    }
+
+    final bool coordsChanged = updated.latitude != _currentBeach.latitude ||
+        updated.longitude != _currentBeach.longitude;
+
+    setState(() {
+      _currentBeach = updated;
+      if (coordsChanged) {
+        _result = null;
+      }
+    });
+
+    if (coordsChanged) {
+      await _loadForecast();
+    }
+  }
+
+  Future<void> _confirmAndDeleteBeach() async {
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          title: const Text('Hapus pantai ini?'),
+          content: Text(
+            'Pantai "${_currentBeach.name}" beserta data prakiraan '
+            'tersimpannya akan dihapus.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Batal'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Hapus'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !mounted) {
+      return;
+    }
+
+    await context.read<BeachProvider>().deleteBeach(_currentBeach.id);
+    if (!mounted) return;
+    Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.beach.name),
+        title: Text(_currentBeach.name),
         actions: [
+          IconButton(
+            onPressed: _editBeach,
+            tooltip: 'Ubah Pantai',
+            icon: const Icon(Icons.edit),
+          ),
+          IconButton(
+            onPressed: _confirmAndDeleteBeach,
+            tooltip: 'Hapus Pantai',
+            icon: const Icon(Icons.delete),
+          ),
           IconButton(
             onPressed: _isLoading ? null : _loadForecast,
             tooltip: 'Perbarui Data',
@@ -138,14 +211,19 @@ class _BeachDetailScreenState extends State<BeachDetailScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           Text(
-            'Koordinat: ${widget.beach.latitude.toStringAsFixed(4)}, '
-            '${widget.beach.longitude.toStringAsFixed(4)}',
+            'Koordinat: ${_currentBeach.latitude.toStringAsFixed(4)}, '
+            '${_currentBeach.longitude.toStringAsFixed(4)}',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
           ),
           const SizedBox(height: 10),
-          BeachMapWidget(beach: widget.beach),
+          BeachMapWidget(
+            key: ValueKey(
+              '${_currentBeach.latitude},${_currentBeach.longitude}',
+            ),
+            beach: _currentBeach,
+          ),
           const SizedBox(height: 12),
           if (result.isFromCache) ...[
             _OfflineBanner(errorMessage: result.errorMessage),
