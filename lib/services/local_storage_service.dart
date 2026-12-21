@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/beach.dart';
 import '../models/hourly_forecast.dart';
 
 /// Data prakiraan yang tersimpan di penyimpanan lokal perangkat.
@@ -15,11 +16,51 @@ class CachedBeachForecast {
   final DateTime lastUpdated;
 }
 
-/// Service untuk menyimpan dan membaca prakiraan terakhir di perangkat
-/// menggunakan SharedPreferences agar tetap bisa dilihat saat offline.
+/// Service untuk menyimpan dan membaca data pantai serta prakiraan terakhir
+/// di perangkat menggunakan SharedPreferences agar tetap ada setelah aplikasi ditutup.
 class LocalStorageService {
-  static const String _keyPrefix = 'surf_forecast_cache_';
+  static const String _forecastKeyPrefix = 'surf_forecast_cache_';
+  static const String _beachesKey = 'favorite_beaches_list';
 
+  /// Menyimpan daftar pantai favorit ke SharedPreferences dalam format JSON.
+  Future<void> saveBeaches(List<Beach> beaches) async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final List<Map<String, dynamic>> encodedList =
+        beaches.map((b) => b.toMap()).toList();
+    await prefs.setString(_beachesKey, jsonEncode(encodedList));
+  }
+
+  /// Membaca daftar pantai favorit dari SharedPreferences.
+  /// Mengembalikan null jika belum pernah ada data tersimpan, sehingga pemanggil
+  /// bisa membedakan "belum pernah disimpan" dengan daftar kosong `[]` yang
+  /// sengaja disimpan saat semua pantai dihapus.
+  Future<List<Beach>?> loadBeaches() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    if (!prefs.containsKey(_beachesKey)) {
+      return null;
+    }
+
+    final String? raw = prefs.getString(_beachesKey);
+    if (raw == null) {
+      return null;
+    }
+
+    try {
+      final dynamic decoded = jsonDecode(raw);
+      if (decoded is! List) {
+        return null;
+      }
+
+      return decoded
+          .whereType<Map<String, dynamic>>()
+          .map(Beach.fromMap)
+          .toList();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Menyimpan prakiraan ombak dan angin terakhir untuk satu pantai.
   Future<void> saveForecast({
     required String beachId,
     required List<HourlyForecast> forecasts,
@@ -30,12 +71,13 @@ class LocalStorageService {
       'lastUpdated': lastUpdated.toIso8601String(),
       'forecasts': forecasts.map((f) => f.toJson()).toList(),
     };
-    await prefs.setString('$_keyPrefix$beachId', jsonEncode(payload));
+    await prefs.setString('$_forecastKeyPrefix$beachId', jsonEncode(payload));
   }
 
+  /// Membaca prakiraan terakhir yang tersimpan untuk satu pantai.
   Future<CachedBeachForecast?> loadForecast(String beachId) async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
-    final String? raw = prefs.getString('$_keyPrefix$beachId');
+    final String? raw = prefs.getString('$_forecastKeyPrefix$beachId');
     if (raw == null || raw.isEmpty) {
       return null;
     }
@@ -73,5 +115,11 @@ class LocalStorageService {
     } catch (_) {
       return null;
     }
+  }
+
+  /// Menghapus prakiraan tersimpan milik pantai tertentu (saat pantai dihapus).
+  Future<void> deleteForecast(String beachId) async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.remove('$_forecastKeyPrefix$beachId');
   }
 }

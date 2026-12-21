@@ -12,6 +12,7 @@ dependencies:
   flutter_map: ^7.0.2
   http: ^1.2.2
   latlong2: ^0.9.1
+  provider: ^6.1.2
   shared_preferences: ^2.3.2
 
 dev_dependencies:

@@ -11,9 +11,29 @@ class Beach {
   final String name;
   final double latitude;
   final double longitude;
+
+  /// Mengubah objek Beach menjadi Map untuk disimpan ke penyimpanan lokal (JSON).
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'name': name,
+      'latitude': latitude,
+      'longitude': longitude,
+    };
+  }
+
+  /// Membuat objek Beach dari Map hasil pembacaan penyimpanan lokal.
+  factory Beach.fromMap(Map<String, dynamic> map) {
+    return Beach(
+      id: map['id'] as String,
+      name: map['name'] as String,
+      latitude: (map['latitude'] as num).toDouble(),
+      longitude: (map['longitude'] as num).toDouble(),
+    );
+  }
 }
 
-/// Daftar pantai favorit yang ditampilkan pada halaman utama.
+/// Daftar pantai favorit awal yang dipakai jika belum ada data tersimpan di perangkat.
 const List<Beach> favoriteBeaches = [
   Beach(
     id: 'uluwatu',

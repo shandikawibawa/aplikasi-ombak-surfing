@@ -84,4 +84,46 @@ void main() {
       ),
     );
   });
+
+  test('Melakukan percobaan ulang otomatis saat server mengembalikan kode 429',
+      () async {
+    int marineAttempts = 0;
+
+    final MockClient mockClient = MockClient((http.Request request) async {
+      if (request.url.host == 'marine-api.open-meteo.com') {
+        marineAttempts++;
+        if (marineAttempts == 1) {
+          return http.Response(
+            '{"reason":"Too many concurrent requests","error":true}',
+            429,
+          );
+        }
+        return http.Response(
+          jsonEncode({
+            'hourly': {
+              'time': ['2026-12-03T06:00'],
+              'wave_height': [1.5],
+            },
+          }),
+          200,
+        );
+      }
+      return http.Response(
+        jsonEncode({
+          'hourly': {
+            'time': ['2026-12-03T06:00'],
+            'wind_speed_10m': [10.0],
+          },
+        }),
+        200,
+      );
+    });
+
+    final SurfApiService service = SurfApiService(client: mockClient);
+    final List<HourlyForecast> result = await service.fetchForecast(testBeach);
+
+    expect(marineAttempts, 2);
+    expect(result.length, 1);
+    expect(result.first.condition, SurfCondition.bagus);
+  });
 }

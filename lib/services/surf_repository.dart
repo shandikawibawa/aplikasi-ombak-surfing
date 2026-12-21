@@ -21,11 +21,15 @@ class SurfRepository {
           await _apiService.fetchForecast(beach);
       final DateTime now = DateTime.now();
 
-      await _storageService.saveForecast(
-        beachId: beach.id,
-        forecasts: forecasts,
-        lastUpdated: now,
-      );
+      try {
+        await _storageService.saveForecast(
+          beachId: beach.id,
+          forecasts: forecasts,
+          lastUpdated: now,
+        );
+      } catch (_) {
+        // Kegagalan menulis cache lokal tidak boleh membatalkan data online.
+      }
 
       return BeachForecastResult(
         forecasts: forecasts,

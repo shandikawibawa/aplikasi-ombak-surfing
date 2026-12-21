@@ -45,10 +45,10 @@ class SurfApiService {
     );
 
     try {
-      final List<http.Response> responses = await Future.wait([
-        _client.get(marineUri).timeout(_timeout),
-        _client.get(windUri).timeout(_timeout),
-      ]);
+      final List<http.Response> responses = await _fetchWithRetry(
+        marineUri: marineUri,
+        windUri: windUri,
+      );
 
       final http.Response marineResponse = responses[0];
       final http.Response windResponse = responses[1];
@@ -125,6 +125,28 @@ class SurfApiService {
         'Terjadi kesalahan tak terduga saat memuat data prakiraan.',
       );
     }
+  }
+
+  Future<List<http.Response>> _fetchWithRetry({
+    required Uri marineUri,
+    required Uri windUri,
+  }) async {
+    const int maxAttempts = 2;
+    for (int attempt = 0; attempt < maxAttempts; attempt++) {
+      final List<http.Response> responses = await Future.wait([
+        _client.get(marineUri).timeout(_timeout),
+        _client.get(windUri).timeout(_timeout),
+      ]);
+
+      final bool isRateLimited =
+          responses[0].statusCode == 429 || responses[1].statusCode == 429;
+      if (!isRateLimited || attempt == maxAttempts - 1) {
+        return responses;
+      }
+
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+    }
+    throw const SurfApiException('Gagal menghubungi server prakiraan.');
   }
 
   Map<String, double> _parseHourlySeries(
